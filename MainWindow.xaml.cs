@@ -22,7 +22,7 @@ public partial class MainWindow : Window
         "• Журнал изменений: автоматическая фиксация правок данных пациента, записей и справок; окно «История изменений».\n" +
         "• Справки из госпиталя: импорт JPG/PNG, сжатие и хранение в БД, название и дата/время импорта, " +
         "просмотр с масштабом и перетаскиванием.\n" +
-        "• Сохранение и открытие базы: архив .dkbak (сжат и зашифрован паролем) для переноса на флешке.\n" +
+        "• Сохранение и открытие базы: архив .dkbak (сжат и зашифрован программно) для переноса на флешке.\n" +
         "• Обновление программы через GitHub Releases: фоновая и ручная проверка, окно обновления.\n" +
         "• Тема как в системе (светлая/тёмная), сохранение состояния и размеров окна.";
 
@@ -201,12 +201,9 @@ public partial class MainWindow : Window
         };
         if (dlg.ShowDialog(this) != true) return;
 
-        var pwd = PasswordPromptWindow.Ask(this, "Сохранение базы", "Придумайте пароль для архива", confirm: true);
-        if (pwd == null) return;
-
         try
         {
-            _backupService.Export(dlg.FileName, pwd);
+            _backupService.Export(dlg.FileName);
             MessageBox.Show(this, $"База сохранена:\n{dlg.FileName}", "Сохранение базы",
                 MessageBoxButton.OK, MessageBoxImage.Information);
         }
@@ -230,16 +227,13 @@ public partial class MainWindow : Window
         };
         if (dlg.ShowDialog(this) != true) return;
 
-        var pwd = PasswordPromptWindow.Ask(this, "Открыть базу", "Введите пароль архива", confirm: false);
-        if (pwd == null) return;
-
         var confirm = MessageBox.Show(this, "Текущая база будет заменена данными из архива. Продолжить?",
             "Открыть базу", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (confirm != MessageBoxResult.Yes) return;
 
         try
         {
-            _backupService.Import(dlg.FileName, pwd);
+            _backupService.Import(dlg.FileName);
             _vm.Refresh();
             MessageBox.Show(this, "База загружена.", "Открыть базу", MessageBoxButton.OK, MessageBoxImage.Information);
         }

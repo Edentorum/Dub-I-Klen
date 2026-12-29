@@ -298,14 +298,14 @@ public sealed class CoreTests : IDisposable
         _tempFiles.Add(dest);
 
         var service = new BackupService();
-        service.Export(dest, "test1234");
+        service.Export(dest);
 
         Assert.True(File.Exists(dest));
         var bytes = File.ReadAllBytes(dest);
         Assert.True(bytes.Length > 7);
 
-        // Первые 7 байт — ASCII "DKBAK1\0".
-        var magic = Encoding.ASCII.GetBytes("DKBAK1\0");
+        // Первые 7 байт — ASCII "DKBAK2\0".
+        var magic = Encoding.ASCII.GetBytes("DKBAK2\0");
         Assert.Equal(7, magic.Length);
         Assert.Equal(magic, bytes.Take(7).ToArray());
 
@@ -323,14 +323,14 @@ public sealed class CoreTests : IDisposable
         _tempFiles.Add(dest);
         var service = new BackupService();
 
-        service.Export(dest, "test1234");
+        service.Export(dest);
 
         var second = MakePatient("ВГ-654321");
         second.LastName = "Петров";
         _patientService.Create(second);
         Assert.Equal(2, _patientService.GetAll().Count);
 
-        service.Import(dest, "test1234");
+        service.Import(dest);
 
         var restored = _patientService.GetAll();
         var single = Assert.Single(restored);
@@ -339,13 +339,13 @@ public sealed class CoreTests : IDisposable
     }
 
     [Fact]
-    public void BackupService_Import_WrongPassword_ThrowsAndKeepsCurrentDatabase()
+    public void BackupService_Import_ForeignFile_ThrowsAndKeepsCurrentDatabase()
     {
         _patientService.Create(MakePatient("АБ-123456"));
         var dest = NewBackupPath();
         _tempFiles.Add(dest);
         var service = new BackupService();
-        service.Export(dest, "test1234");
+        service.Export(dest);
 
         var second = MakePatient("ВГ-654321");
         second.LastName = "Петров";
@@ -354,7 +354,11 @@ public sealed class CoreTests : IDisposable
         SqliteConnection.ClearAllPools();
         var dbBefore = File.ReadAllBytes(_dbPath);
 
-        Assert.Throws<ValidationException>(() => service.Import(dest, "wrong999"));
+        // Обычный текстовый файл — не наш архив.
+        var foreignPath = NewBackupPath();
+        _tempFiles.Add(foreignPath);
+        File.WriteAllText(foreignPath, "Это не архив базы.");
+        Assert.Throws<ValidationException>(() => service.Import(foreignPath));
 
         SqliteConnection.ClearAllPools();
         Assert.Equal(dbBefore, File.ReadAllBytes(_dbPath));
@@ -371,7 +375,7 @@ public sealed class CoreTests : IDisposable
         var dest = NewBackupPath();
         _tempFiles.Add(dest);
         var service = new BackupService();
-        service.Export(dest, "test1234");
+        service.Export(dest);
 
         var second = MakePatient("ВГ-654321");
         second.LastName = "Петров";
@@ -386,14 +390,14 @@ public sealed class CoreTests : IDisposable
         var corruptedPath = NewBackupPath();
         _tempFiles.Add(corruptedPath);
         File.WriteAllBytes(corruptedPath, corrupted);
-        Assert.Throws<ValidationException>(() => service.Import(corruptedPath, "test1234"));
+        Assert.Throws<ValidationException>(() => service.Import(corruptedPath));
 
         // 2) Файл обрезан (оставлена только часть шифротекста).
         var truncated = corrupted.Take(40).ToArray();
         var truncatedPath = NewBackupPath();
         _tempFiles.Add(truncatedPath);
         File.WriteAllBytes(truncatedPath, truncated);
-        Assert.Throws<ValidationException>(() => service.Import(truncatedPath, "test1234"));
+        Assert.Throws<ValidationException>(() => service.Import(truncatedPath));
 
         SqliteConnection.ClearAllPools();
         Assert.Equal(dbBefore, File.ReadAllBytes(_dbPath));

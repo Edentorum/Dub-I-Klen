@@ -9,38 +9,43 @@ namespace DubIKlen.Services;
 
 /// <summary>
 /// Сохранение базы данных в зашифрованный сжатый файл и восстановление из него.
-/// Формат файла: ASCII "DKBAK1\0" (7 байт) + соль (16) + nonce (12) + тег (16) + шифротекст.
+/// Шифрование программно (без пароля): ключ — SHA-256 от фиксированной фразы приложения.
+/// Формат файла: ASCII "DKBAK2\0" (7 байт) + nonce (12) + тег (16) + шифротекст.
 /// </summary>
 public sealed class BackupService
 {
     public const string FileExtension = ".dkbak";
 
-    private const string PasswordRequiredMessage = "Введите пароль.";
-    private const string BadBackupMessage = "Неверный пароль или повреждённый файл.";
-    private const string NotOurDatabaseMessage = "Файл не является базой данных «Дуб и Клён» или повреждён.";
-
-    private static readonly byte[] Magic = Encoding.ASCII.GetBytes("DKBAK1\0");
-    private static readonly byte[] SqliteHeader = Encoding.ASCII.GetBytes("SQLite format 3\0");
-
-    private const int SaltSize = 16;
+    // Фиксированная фраза — ключ не должен быть открытым текстом в файле бэкапа;
+    // сам файл не является открытым SQLite (не читается как текст/БД без расшифровки).
+    private const string SecretPhrase = "DubIKlen::DKBAK::v2::Edentorum::7f3c9a1b5d";
     private const int NonceSize = 12;
     private const int TagSize = 16;
     private const int KeySize = 32;
-    private const int Pbkdf2Iterations = 100000;
-    private const int HeaderSize = 7 + SaltSize + NonceSize + TagSize;
+    private const int HeaderSize = 7 + NonceSize + TagSize;
+
+    private static readonly byte[] Magic = Encoding.ASCII.GetBytes("DKBAK2\0");
+    private static readonly byte[] SqliteHeader = Encoding.ASCII.GetBytes("SQLite format 3\0");
+
+    private const string BadBackupMessage = "Файл не является архивом базы «Дуб и Клён» или повреждён.";
+    private const string NotOurDatabaseMessage = "Файл не является базой данных «Дуб и Клён» или повреждён.";
 
     private static readonly string[] RequiredTables =
     {
         "Patients", "MedicalRecords", "ChangeLogs", "Certificates", "Settings"
     };
 
+    private static byte[] DeriveKey()
+    {
+        using var sha256 = SHA256.Create();
+        return sha256.ComputeHash(Encoding.UTF8.GetBytes(SecretPhrase));
+    }
+
     /// <summary>
     /// Сохраняет текущую базу данных в файл: VACUUM, сжатие Brotli, шифрование AES-256-GCM.
     /// </summary>
-    public void Export(string destinationPath, string password)
+    public void Export(string destinationPath)
     {
-        if (string.IsNullOrWhiteSpace(password))
-            throw new ValidationException(PasswordRequiredMessage);
         if (string.IsNullOrWhiteSpace(destinationPath))
             throw new ValidationException("Укажите путь для сохранения файла.");
 
@@ -76,9 +81,8 @@ public sealed class BackupService
         }
 
         // Шифрование AES-256-GCM.
-        var salt = RandomNumberGenerator.GetBytes(SaltSize);
+        var key = DeriveKey();
         var nonce = RandomNumberGenerator.GetBytes(NonceSize);
-        var key = Rfc2898DeriveBytes.Pbkdf2(password, salt, Pbkdf2Iterations, HashAlgorithmName.SHA256, KeySize);
         var ciphertext = new byte[compressed.Length];
         var tag = new byte[TagSize];
         try
@@ -95,7 +99,6 @@ public sealed class BackupService
         {
             using var fs = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None);
             fs.Write(Magic, 0, Magic.Length);
-            fs.Write(salt, 0, salt.Length);
             fs.Write(nonce, 0, nonce.Length);
             fs.Write(tag, 0, tag.Length);
             fs.Write(ciphertext, 0, ciphertext.Length);
@@ -109,10 +112,8 @@ public sealed class BackupService
     /// <summary>
     /// Восстанавливает базу данных из файла резервной копии. Текущая БД сохраняется в .bak.
     /// </summary>
-    public void Import(string sourcePath, string password)
+    public void Import(string sourcePath)
     {
-        if (string.IsNullOrWhiteSpace(password))
-            throw new ValidationException(PasswordRequiredMessage);
         if (string.IsNullOrWhiteSpace(sourcePath))
             throw new ValidationException("Укажите путь к файлу резервной копии.");
         if (!File.Exists(sourcePath))
@@ -131,18 +132,16 @@ public sealed class BackupService
         if (fileBytes.Length <= HeaderSize || !HasMagic(fileBytes))
             throw new ValidationException(BadBackupMessage);
 
-        var salt = new byte[SaltSize];
         var nonce = new byte[NonceSize];
         var tag = new byte[TagSize];
-        Buffer.BlockCopy(fileBytes, Magic.Length, salt, 0, SaltSize);
-        Buffer.BlockCopy(fileBytes, Magic.Length + SaltSize, nonce, 0, NonceSize);
-        Buffer.BlockCopy(fileBytes, Magic.Length + SaltSize + NonceSize, tag, 0, TagSize);
+        Buffer.BlockCopy(fileBytes, Magic.Length, nonce, 0, NonceSize);
+        Buffer.BlockCopy(fileBytes, Magic.Length + NonceSize, tag, 0, TagSize);
 
         var ciphertextLength = fileBytes.Length - HeaderSize;
         var ciphertext = new byte[ciphertextLength];
         Buffer.BlockCopy(fileBytes, HeaderSize, ciphertext, 0, ciphertextLength);
 
-        var key = Rfc2898DeriveBytes.Pbkdf2(password, salt, Pbkdf2Iterations, HashAlgorithmName.SHA256, KeySize);
+        var key = DeriveKey();
         var compressed = new byte[ciphertextLength];
         try
         {

@@ -67,3 +67,16 @@
 - Первый прогон: 16/18 — упали 2 новых теста из-за чтения файла БД при открытом пуле SQLite (ошибка тестовой обвязки, не BackupService); в тестах добавлен `SqliteConnection.ClearAllPools()` перед чтением байт БД, предупреждение xUnit2013 устранено.
 - Итог: `dotnet build DubIKlen.csproj -c Debug` — 0 ошибок, 0 предупреждений; `dotnet test Tests\DubIKlen.Tests\DubIKlen.Tests.csproj -c Debug` — 18/18 пройдено.
 - Открытых дефектов нет. `BUGS.md` без изменений. Вердикт: **QA APPROVED**.
+
+## 10. Повторная проверка: шифрование бэкапа без пароля, сжатие дистрибутива
+- **BackupService.cs.** `Export(string destinationPath)`: `VACUUM`; чтение файла БД; сжатие Brotli (`SmallestSize`); ключ — SHA-256 от фиксированной фразы приложения (`SecretPhrase`), шифрование AES-256-GCM (nonce 12, tag 16); формат файла: ASCII `DKBAK2\0` (7 байт) + nonce(12) + tag(16) + шифротекст. `Import(string sourcePath)`: проверка магии `DKBAK2\0` и минимальной длины; расшифровка (ошибка → `ValidationException`); распаковка Brotli; проверка заголовка `SQLite format 3\0`, `PRAGMA integrity_check` = `ok`, наличие таблиц `Patients`, `MedicalRecords`, `ChangeLogs`, `Certificates`, `Settings`; замена БД только после успешной проверки, прежняя БД — в `.bak`. Пароль нигде не запрашивается.
+- **Frontend.** `Views/PasswordPromptWindow.xaml(.cs)` удалены; `MainWindow.xaml.cs`: «Сохранить базу…» и «Открыть базу…» вызывают `Export(dlg.FileName)` / `Import(dlg.FileName)` без пароля; текст «Функционал» — «архив .dkbak (сжат и зашифрован программно)».
+- **Автотесты `CoreTests.cs` (обновлены):**
+  - `BackupService_Export_CreatesEncryptedFile_WithMagicHeader` — первые 7 байт = ASCII `DKBAK2\0`, файл не начинается с `SQLite format 3`.
+  - `BackupService_ExportImport_RestoresDatabase` — экспорт/импорт без пароля восстанавливает БД.
+  - `BackupService_Import_ForeignFile_ThrowsAndKeepsCurrentDatabase` — текстовый файл → `ValidationException`, байты БД не изменились.
+  - `BackupService_Import_CorruptedOrTruncatedFile_ThrowsAndKeepsCurrentDatabase` — испорченный байт и обрезанный файл → `ValidationException`, байты БД не изменились.
+- **Сборка/тесты:** `dotnet build DubIKlen.csproj -c Debug` — 0 ошибок, 0 предупреждений; `dotnet test Tests\DubIKlen.Tests\DubIKlen.Tests.csproj -c Debug` — 18/18 пройдено.
+- **Сжатый релизный exe:** `dotnet publish DubIKlen.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true` — успешно; `dub-i-klen.exe` = 72 725 819 байт (~69,4 МБ; было 163 839 987 байт / ~156 МБ).
+- **Smoke-тест:** запуск сжатого exe — процесс запущен, окно открыто (HWND 394376), принудительно завершён после проверки.
+- Открытых дефектов нет. `BUGS.md` без изменений. Вердикт: **QA APPROVED**.

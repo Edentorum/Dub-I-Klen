@@ -29,3 +29,5 @@
 - 2026-12-29 05:10 | QA | Тесты BackupService (4 шт.) и InfoWindow добавлены; запускаю dotnet build
 - 2026-12-29 05:11 | QA | Сборка успешна; dotnet test: 16/18 — 2 новых теста упали из-за чтения файла БД при открытом пуле SQLite (ошибка в самих тестах, не в BackupService); исправляю тесты (ClearAllPools перед чтением байт БД)
 - 2026-12-29 05:12 | QA | Повторный прогон: build 0 ошибок/0 предупреждений, dotnet test 18/18; обновлён QA_REPORT.md (раздел 9), вердикт QA APPROVED, BUGS.md без изменений
+- 2026-12-29 20:59 | Тимлид | Веду задачу: шифрование бэкапа без пароля (Backend+Frontend), сжатый single-file exe, релизы GitHub/GitFlic
+- 2026-12-29 20:59 | Тимлид | Готово: BackupService — DKBAK2 (SHA-256 фиксированной фразы, AES-256-GCM), MainWindow без запроса пароля, PasswordPromptWindow удалён, тесты 18/18, release-exe 72 725 819 байт (было 163 839 987), smoke-тест OK

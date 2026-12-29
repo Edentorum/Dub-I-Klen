@@ -266,23 +266,20 @@ CREATE INDEX IF NOT EXISTS IX_Certificates_RecordId ON Certificates(RecordId);
 public sealed class BackupService
 {
     public const string FileExtension = ".dkbak";
-    public void Export(string destinationPath, string password); // ValidationException при ошибках
-    public void Import(string sourcePath, string password);     // ValidationException при ошибках
-}
+    public void Export(string destinationPath);      // ValidationException при ошибках
+    public void Import(string sourcePath);            // ValidationException при ошибках
 ```
-- `Export`: `VACUUM;` через `Database.OpenConnection()`; чтение `Database.DbPath`; сжатие Brotli (`CompressionLevel.SmallestSize`); шифрование AES-256-GCM: соль 16 байт, ключ `Rfc2898DeriveBytes.Pbkdf2(password, salt, 100000, SHA256, 32)`, nonce 12 байт, tag 16 байт. Формат файла: ASCII `DKBAK1\0` (7 байт) + salt(16) + nonce(12) + tag(16) + ciphertext.
-- `Import`: проверка магии/длины; расшифровка (ошибка → `ValidationException("Неверный пароль или повреждённый файл.")`); распаковка Brotli; проверка заголовка `SQLite format 3\0`, `PRAGMA integrity_check` = `ok`, наличие таблиц `Patients`, `MedicalRecords`, `ChangeLogs`, `Certificates`, `Settings`; текущая БД копируется в `dub_klen.db.bak`, затем на её место пишутся расшифрованные байты.
-- Пароль не пустой (иначе `ValidationException("Введите пароль.")`).
+- `Export`: `VACUUM;` через `Database.OpenConnection()`; чтение `Database.DbPath`; сжатие Brotli (`CompressionLevel.SmallestSize`); шифрование AES-256-GCM: ключ — SHA-256 от фиксированной фразы приложения (`SecretPhrase`), nonce 12 байт, tag 16 байт. Формат файла: ASCII `DKBAK2\0` (7 байт) + nonce(12) + tag(16) + ciphertext.
+- `Import`: проверка магии/длины; расшифровка (ошибка → `ValidationException("Файл не является архивом базы «Дуб и Клён» или повреждён.")`); распаковка Brotli; проверка заголовка `SQLite format 3\0`, `PRAGMA integrity_check` = `ok`, наличие таблиц `Patients`, `MedicalRecords`, `ChangeLogs`, `Certificates`, `Settings`; текущая БД копируется в `dub_klen.db.bak`, затем на её место пишутся расшифрованные байты.
 
 ### 12.2. Новые окна (Frontend)
-- `Views/PasswordPromptWindow.xaml(.cs)` — ввод пароля (режим подтверждения — два поля). Статический метод `public static string? Ask(Window owner, string title, string prompt, bool confirm)`; `null` — отмена. Пароль не короче 4 символов; при подтверждении пароли совпадают.
 - `Views/InfoWindow.xaml(.cs)` — окно с заголовком и прокручиваемым текстом: `public InfoWindow(string title, string text)`.
 - Главное меню MainWindow:
   - «Файл» → «Сохранить базу…» (`SaveDatabaseMenuItem_Click`), «Открыть базу…» (`OpenDatabaseMenuItem_Click`);
   - «Помощь» → «Функционал» (`FeaturesMenuItem_Click`), «О программе» (`AboutMenuItem_Click`), «Проверить обновления».
 - MainWindow создаёт `_backupService = new BackupService();`.
-- «Сохранить базу…»: SaveFileDialog `*.dkbak` (имя по умолчанию `dub_klen_ГГГГ-ММ-ДД.dkbak`), запрос пароля с подтверждением, `_backupService.Export`, сообщение об успехе/ошибке.
-- «Открыть базу…»: OpenFileDialog `*.dkbak`, запрос пароля, подтверждение замены текущей базы, `_backupService.Import`, `_vm.Refresh()`, сообщение.
+- «Сохранить базу…»: SaveFileDialog `*.dkbak` (имя по умолчанию `dub_klen_ГГГГ-ММ-ДД.dkbak`), `_backupService.Export`, сообщение об успехе/ошибке.
+- «Открыть базу…»: OpenFileDialog `*.dkbak`, подтверждение замены текущей базы, `_backupService.Import`, `_vm.Refresh()`, сообщение.
 - «О программе»: текст — название «Дуб и Клён», версия, назначение; «Автор идеи: Telegram: @Edentorum»; «Вопросы и предложения по программе: Telegram: @Edentorum»; репозитории: GitHub `https://github.com/Edentorum/Dub-I-Klen`, GitFlic `https://gitflic.ru/project/edentorum/dub-i-klen`.
 - «Функционал»: список возможностей программы (пациенты, личный номер с маской и поиск, история происшествий, журнал изменений, справки, сохранение/открытие базы, автообновление, тема/окно). Обновлять при появлении нового функционала.
 
@@ -290,4 +287,4 @@ public sealed class BackupService
 - `Assets/app.ico` — круглая белая иконка с красным крестом (16/32/48/256, PNG внутри ICO). `ASSETS.md` обновляется.
 
 ### 12.4. Тесты (QA)
-- `BackupService`: экспорт создаёт файл с магией `DKBAK1`; байты не являются открытым SQLite; импорт с верным паролем восстанавливает данные; неверный пароль и повреждённый файл → `ValidationException` без изменения текущей БД.
+- `BackupService`: экспорт создаёт файл с магией `DKBAK2`; байты не являются открытым SQLite; импорт восстанавливает данные; чужой/повреждённый/обрезанный файл → `ValidationException` без изменения текущей БД.
