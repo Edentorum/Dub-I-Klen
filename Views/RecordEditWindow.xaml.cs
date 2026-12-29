@@ -121,6 +121,8 @@ public partial class RecordEditWindow : Window
             ShowInTaskbar = false,
             WindowStyle = WindowStyle.ToolWindow
         };
+        window.SetResourceReference(Window.BackgroundProperty, "Brush.Window");
+        window.SetResourceReference(Window.ForegroundProperty, "Brush.Text");
         ok.Click += (_, _) => { window.DialogResult = true; };
         window.Loaded += (_, _) => { box.Focus(); box.SelectAll(); };
         return window.ShowDialog() == true ? box.Text : null;

@@ -7,6 +7,7 @@ using Xunit;
 
 namespace DubIKlen.Tests;
 
+[Collection("Database")]
 public sealed class CoreTests : IDisposable
 {
     private readonly string _dbPath;
