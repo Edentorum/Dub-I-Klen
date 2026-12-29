@@ -1,0 +1,31 @@
+<Window x:Class="DubIKlen.Views.HistoryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{Binding Header}" Width="860" Height="520" WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False" MinWidth="600" MinHeight="360">
+    <DockPanel Background="{DynamicResource Brush.Window}" Margin="16">
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Header}" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,12"/>
+        <Button DockPanel.Dock="Bottom" Content="Закрыть" HorizontalAlignment="Right" Margin="0,12,0,0" Click="CloseButton_Click" IsCancel="True"/>
+        <Grid>
+            <DataGrid ItemsSource="{Binding Items}" AutoGenerateColumns="False">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Дата и время" Binding="{Binding ChangedAt, StringFormat={}{0:dd.MM.yyyy HH:mm}}" Width="Auto"/>
+                    <DataGridTextColumn Header="Что изменилось" Binding="{Binding ChangeDescription}" Width="*"/>
+                </DataGrid.Columns>
+            </DataGrid>
+            <TextBlock Text="Изменений пока нет" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Items.Count}" Value="0">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </Grid>
+    </DockPanel>
+</Window>
