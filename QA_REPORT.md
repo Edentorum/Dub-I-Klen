@@ -42,3 +42,13 @@
 - Меню «Помощь»: стиль Menu/MenuItem в теме приложения.
 - Добавлен `Tests/DubIKlen.Tests/UiSmokeTests.cs`: создание окон PatientEditWindow, RecordEditWindow, HistoryWindow с новыми шаблонами, открытие выпадающего календаря и списка.
 - `dotnet test` — 13/13 пройдено; `dotnet build` — 0 ошибок, 0 предупреждений.
+
+## 8. Повторная проверка: справки в истории изменений
+- `CertificateService` принимает `(CertificateRepository, ChangeLogRepository)`; `MainWindow.xaml.cs` создаёт сервис с `_changeLogs`; `RecordEditViewModel` передаёт `patientId` в `Add`/`Delete`.
+- `Add(patientId, recordId, title, sourceFilePath)` пишет в `ChangeLogs` «Добавлена справка «<название>»».
+- `Delete(patientId, certificateId)` получает справку до удаления и пишет «Удалена справка «<название>»»; при отсутствии справки запись не создаётся.
+- `Tests/DubIKlen.Tests/UiSmokeTests.cs`: создание `CertificateService` обновлено на `new CertificateService(new CertificateRepository(), logs)`.
+- `Tests/DubIKlen.Tests/CoreTests.cs`: добавлен тест `CertificateService_Add_And_Delete_WriteChangeLog` — PNG генерируется в STA-потоке через `PngBitmapEncoder`; проверены возврат id, запись «Добавлена справка «Справка №1»», запись «Удалена справка «Справка №1»» и удаление справки из репозитория.
+- `dotnet build DubIKlen.csproj -c Debug` — успешно: 0 ошибок, 0 предупреждений.
+- `dotnet test Tests\DubIKlen.Tests\DubIKlen.Tests.csproj -c Debug` — 14/14 пройдено.
+- Открытых дефектов нет. Вердикт: **QA APPROVED**.

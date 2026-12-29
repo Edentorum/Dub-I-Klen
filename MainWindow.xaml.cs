@@ -27,7 +27,7 @@ public partial class MainWindow : Window
         var patientRepo = new PatientRepository();
         var recordRepo = new MedicalRecordRepository();
         _changeLogs = new ChangeLogRepository();
-        _certificateService = new CertificateService(new CertificateRepository());
+        _certificateService = new CertificateService(new CertificateRepository(), _changeLogs);
         _patientService = new PatientService(patientRepo, recordRepo, _changeLogs);
         _recordService = new MedicalRecordService(recordRepo, _changeLogs);
         _updateService = new UpdateService();

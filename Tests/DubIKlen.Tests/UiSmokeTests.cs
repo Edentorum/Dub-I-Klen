@@ -51,7 +51,7 @@ public sealed class UiSmokeTests
         var patients = new PatientRepository();
         var records = new MedicalRecordRepository();
         var logs = new ChangeLogRepository();
-        var certificates = new CertificateService(new CertificateRepository());
+        var certificates = new CertificateService(new CertificateRepository(), logs);
         var patientService = new PatientService(patients, records, logs);
         var recordService = new MedicalRecordService(records, logs);
 

@@ -218,6 +218,61 @@ public sealed class CoreTests : IDisposable
     }
 
     [Fact]
+    public void CertificateService_Add_And_Delete_WriteChangeLog()
+    {
+        var patientId = _patientService.Create(MakePatient());
+        var rec = CreateSimpleRecord(patientId);
+        var service = new CertificateService(_certificates, _logs);
+
+        var pngPath = Path.Combine(Path.GetTempPath(), "DubIKlen_Tests", Guid.NewGuid().ToString("N") + ".png");
+        byte[]? png = null;
+        Exception? error = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var pixels = new byte[32 * 32 * 4];
+                for (var i = 0; i < pixels.Length; i++) pixels[i] = 128;
+                var bmp = System.Windows.Media.Imaging.BitmapSource.Create(32, 32, 96, 96,
+                    System.Windows.Media.PixelFormats.Bgra32, null, pixels, 32 * 4);
+                var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+                using var ms = new MemoryStream();
+                encoder.Save(ms);
+                png = ms.ToArray();
+            }
+            catch (Exception ex)
+            {
+                error = ex;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        Assert.Null(error);
+        Assert.NotNull(png);
+        File.WriteAllBytes(pngPath, png!);
+
+        try
+        {
+            var certId = service.Add(patientId, rec.Id, "Справка №1", pngPath);
+            Assert.True(certId > 0);
+            var logsAfterAdd = _logs.GetByPatient(patientId);
+            Assert.Contains(logsAfterAdd, l => l.ChangeDescription.Contains("Добавлена справка «Справка №1»"));
+
+            service.Delete(patientId, certId);
+            var logsAfterDelete = _logs.GetByPatient(patientId);
+            Assert.Contains(logsAfterDelete, l => l.ChangeDescription.Contains("Удалена справка «Справка №1»"));
+            Assert.Empty(_certificates.GetByRecord(rec.Id));
+        }
+        finally
+        {
+            try { File.Delete(pngPath); } catch { }
+        }
+    }
+
+    [Fact]
     public void UpdateService_CurrentVersion_Is_1_0_0()
     {
         var service = new UpdateService();

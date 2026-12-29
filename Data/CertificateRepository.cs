@@ -26,6 +26,23 @@ public sealed class CertificateRepository
         return result;
     }
 
+    public Certificate? GetById(int id)
+    {
+        using var conn = Database.OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT Id, RecordId, Title, ImportedAt FROM Certificates WHERE Id = $id;";
+        cmd.Parameters.AddWithValue("$id", id);
+        using var reader = cmd.ExecuteReader();
+        if (!reader.Read()) return null;
+        return new Certificate
+        {
+            Id = reader.GetInt32(0),
+            RecordId = reader.GetInt32(1),
+            Title = reader.GetString(2),
+            ImportedAt = Database.ParseDateTime(reader.GetString(3))
+        };
+    }
+
     public byte[]? GetImageData(int id)
     {
         using var conn = Database.OpenConnection();

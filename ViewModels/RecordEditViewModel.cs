@@ -111,13 +111,13 @@ public sealed class RecordEditViewModel : ObservableObject
     public void AddCertificate(string filePath, string title)
     {
         if (_original == null) throw new ValidationException("Сначала сохраните запись.");
-        _certificateService.Add(_original.Id, title, filePath);
+        _certificateService.Add(_patientId, _original.Id, title, filePath);
         ReloadCertificates();
     }
 
     public void DeleteCertificate(int certificateId)
     {
-        _certificateService.Delete(certificateId);
+        _certificateService.Delete(_patientId, certificateId);
         ReloadCertificates();
     }
 
