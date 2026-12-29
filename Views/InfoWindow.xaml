@@ -1,0 +1,17 @@
+<Window x:Class="DubIKlen.Views.InfoWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Информация" Width="640" Height="520" MinWidth="420" MinHeight="320"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Style="{StaticResource AppWindowStyle}">
+    <Border Background="{DynamicResource Brush.Window}" Padding="20">
+        <DockPanel>
+            <TextBlock x:Name="HeaderText" DockPanel.Dock="Top" FontSize="18" FontWeight="SemiBold"
+                       TextWrapping="Wrap" Margin="0,0,0,12"/>
+            <Button DockPanel.Dock="Bottom" Content="Закрыть" HorizontalAlignment="Right"
+                    Margin="0,12,0,0" Click="CloseButton_Click" IsCancel="True"/>
+            <TextBox x:Name="ContentBox" IsReadOnly="True" IsReadOnlyCaretVisible="False"
+                     TextWrapping="Wrap" AcceptsReturn="True" VerticalContentAlignment="Top"
+                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/>
+        </DockPanel>
+    </Border>
+</Window>

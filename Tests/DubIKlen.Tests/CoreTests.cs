@@ -1,8 +1,10 @@
 using System.IO;
+using System.Text;
 using System.Threading;
 using DubIKlen.Data;
 using DubIKlen.Models;
 using DubIKlen.Services;
+using Microsoft.Data.Sqlite;
 using Xunit;
 
 namespace DubIKlen.Tests;
@@ -11,6 +13,7 @@ namespace DubIKlen.Tests;
 public sealed class CoreTests : IDisposable
 {
     private readonly string _dbPath;
+    private readonly List<string> _tempFiles = new();
     private readonly PatientRepository _patients;
     private readonly MedicalRecordRepository _records;
     private readonly ChangeLogRepository _logs;
@@ -34,7 +37,15 @@ public sealed class CoreTests : IDisposable
     public void Dispose()
     {
         try { File.Delete(_dbPath); } catch { }
+        try { File.Delete(_dbPath + ".bak"); } catch { }
+        foreach (var path in _tempFiles)
+        {
+            try { if (File.Exists(path)) File.Delete(path); } catch { }
+        }
     }
+
+    private string NewBackupPath() =>
+        Path.Combine(Path.GetTempPath(), "DubIKlen_Tests", Guid.NewGuid().ToString("N") + BackupService.FileExtension);
 
     private static Patient MakePatient(string number = "АБ-123456") => new()
     {
@@ -277,5 +288,116 @@ public sealed class CoreTests : IDisposable
     {
         var service = new UpdateService();
         Assert.Equal("1.0.0", service.CurrentVersionText);
+    }
+
+    [Fact]
+    public void BackupService_Export_CreatesEncryptedFile_WithMagicHeader()
+    {
+        _patientService.Create(MakePatient());
+        var dest = NewBackupPath();
+        _tempFiles.Add(dest);
+
+        var service = new BackupService();
+        service.Export(dest, "test1234");
+
+        Assert.True(File.Exists(dest));
+        var bytes = File.ReadAllBytes(dest);
+        Assert.True(bytes.Length > 7);
+
+        // Первые 7 байт — ASCII "DKBAK1\0".
+        var magic = Encoding.ASCII.GetBytes("DKBAK1\0");
+        Assert.Equal(7, magic.Length);
+        Assert.Equal(magic, bytes.Take(7).ToArray());
+
+        // Данные зашифрованы: файл не начинается с заголовка SQLite.
+        var sqliteHeader = Encoding.ASCII.GetBytes("SQLite format 3");
+        Assert.False(bytes.Length >= sqliteHeader.Length &&
+                     bytes.Take(sqliteHeader.Length).SequenceEqual(sqliteHeader));
+    }
+
+    [Fact]
+    public void BackupService_ExportImport_RestoresDatabase()
+    {
+        _patientService.Create(MakePatient("АБ-123456"));
+        var dest = NewBackupPath();
+        _tempFiles.Add(dest);
+        var service = new BackupService();
+
+        service.Export(dest, "test1234");
+
+        var second = MakePatient("ВГ-654321");
+        second.LastName = "Петров";
+        _patientService.Create(second);
+        Assert.Equal(2, _patientService.GetAll().Count);
+
+        service.Import(dest, "test1234");
+
+        var restored = _patientService.GetAll();
+        var single = Assert.Single(restored);
+        Assert.Equal("АБ-123456", single.PersonalNumber);
+        Assert.Equal("Иванов", single.LastName);
+    }
+
+    [Fact]
+    public void BackupService_Import_WrongPassword_ThrowsAndKeepsCurrentDatabase()
+    {
+        _patientService.Create(MakePatient("АБ-123456"));
+        var dest = NewBackupPath();
+        _tempFiles.Add(dest);
+        var service = new BackupService();
+        service.Export(dest, "test1234");
+
+        var second = MakePatient("ВГ-654321");
+        second.LastName = "Петров";
+        _patientService.Create(second);
+        Assert.Equal(2, _patientService.GetAll().Count);
+        SqliteConnection.ClearAllPools();
+        var dbBefore = File.ReadAllBytes(_dbPath);
+
+        Assert.Throws<ValidationException>(() => service.Import(dest, "wrong999"));
+
+        SqliteConnection.ClearAllPools();
+        Assert.Equal(dbBefore, File.ReadAllBytes(_dbPath));
+        var after = _patientService.GetAll();
+        Assert.Equal(2, after.Count);
+        Assert.Contains(after, p => p.PersonalNumber == "АБ-123456");
+        Assert.Contains(after, p => p.PersonalNumber == "ВГ-654321");
+    }
+
+    [Fact]
+    public void BackupService_Import_CorruptedOrTruncatedFile_ThrowsAndKeepsCurrentDatabase()
+    {
+        _patientService.Create(MakePatient("АБ-123456"));
+        var dest = NewBackupPath();
+        _tempFiles.Add(dest);
+        var service = new BackupService();
+        service.Export(dest, "test1234");
+
+        var second = MakePatient("ВГ-654321");
+        second.LastName = "Петров";
+        _patientService.Create(second);
+        Assert.Equal(2, _patientService.GetAll().Count);
+        SqliteConnection.ClearAllPools();
+        var dbBefore = File.ReadAllBytes(_dbPath);
+
+        // 1) Испорчен байт в середине шифротекста.
+        var corrupted = File.ReadAllBytes(dest);
+        corrupted[corrupted.Length / 2] ^= 0xFF;
+        var corruptedPath = NewBackupPath();
+        _tempFiles.Add(corruptedPath);
+        File.WriteAllBytes(corruptedPath, corrupted);
+        Assert.Throws<ValidationException>(() => service.Import(corruptedPath, "test1234"));
+
+        // 2) Файл обрезан (оставлена только часть шифротекста).
+        var truncated = corrupted.Take(40).ToArray();
+        var truncatedPath = NewBackupPath();
+        _tempFiles.Add(truncatedPath);
+        File.WriteAllBytes(truncatedPath, truncated);
+        Assert.Throws<ValidationException>(() => service.Import(truncatedPath, "test1234"));
+
+        SqliteConnection.ClearAllPools();
+        Assert.Equal(dbBefore, File.ReadAllBytes(_dbPath));
+        var after = _patientService.GetAll();
+        Assert.Equal(2, after.Count);
     }
 }

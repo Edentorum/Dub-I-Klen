@@ -115,6 +115,12 @@ public sealed class UiSmokeTests
             historyWindow.UpdateLayout();
             historyWindow.Close();
 
+            var infoWindow = new InfoWindow("Функционал", "Тестовый текст");
+            infoWindow.Show();
+            infoWindow.UpdateLayout();
+            Assert.Equal("Функционал", infoWindow.Title);
+            infoWindow.Close();
+
             app.Shutdown();
         });
     }

@@ -52,3 +52,18 @@
 - `dotnet build DubIKlen.csproj -c Debug` — успешно: 0 ошибок, 0 предупреждений.
 - `dotnet test Tests\DubIKlen.Tests\DubIKlen.Tests.csproj -c Debug` — 14/14 пройдено.
 - Открытых дефектов нет. Вердикт: **QA APPROVED**.
+
+## 9. Повторная проверка: сохранение/открытие базы (.dkbak), меню, иконка
+- **Аудит BackupService.cs.** `Export`: проверка пароля/пути, `VACUUM`, чтение файла БД, сжатие Brotli (`SmallestSize`), AES-256-GCM с ключом PBKDF2-SHA256 (100 000 итераций, соль 16), запись `"DKBAK1\0"` + salt16 + nonce12 + tag16 + шифротекст; ключ обнуляется в `finally`. `Import`: проверка пароля/пути/существования файла, проверка magic и минимальной длины заголовка, расшифровка (при `CryptographicException` → `ValidationException`), распаковка Brotli, проверка заголовка SQLite, проверка `PRAGMA integrity_check` и наличия обязательных таблиц во временном файле во `%TEMP%` (удаляется в `finally`); замена БД только после успешной проверки, прежняя БД копируется в `.bak`.
+- **Меню.** В `MainWindow.xaml`: «Файл» → «Сохранить базу…» (`SaveDatabaseMenuItem_Click`), «Открыть базу…» (`OpenDatabaseMenuItem_Click`); «Помощь» → «Функционал» (`FeaturesMenuItem_Click`, `InfoWindow`), «О программе» (`AboutMenuItem_Click`, `InfoWindow`), «Проверить обновления» (`CheckUpdatesMenuItem_Click`, ручная проверка с обработкой ошибок без интернета). Диалоги выбора файла, запрос пароля (`PasswordPromptWindow.Ask`), подтверждение замены текущей БД, сообщения об ошибках `ValidationException` и прочих исключениях присутствуют.
+- **Иконка.** `Assets\app.ico` существует (8 982 байт); в `DubIKlen.csproj` задано `<ApplicationIcon>Assets\app.ico</ApplicationIcon>`.
+- **Новые автотесты `CoreTests.cs` (4 шт.):**
+  - `BackupService_Export_CreatesEncryptedFile_WithMagicHeader` — файл создан, первые 7 байт = ASCII `DKBAK1\0`, файл не начинается с `SQLite format 3` (данные зашифрованы).
+  - `BackupService_ExportImport_RestoresDatabase` — создан пациент, `Export(dest, "test1234")`, добавлен второй пациент (2 в БД), `Import(dest, "test1234")` → в БД снова 1 пациент («АБ-123456», «Иванов»).
+  - `BackupService_Import_WrongPassword_ThrowsAndKeepsCurrentDatabase` — неверный пароль → `ValidationException`; число пациентов (2) и байты файла БД не изменились.
+  - `BackupService_Import_CorruptedOrTruncatedFile_ThrowsAndKeepsCurrentDatabase` — испорчен байт в середине → `ValidationException`; обрезанный файл → `ValidationException`; данные БД и байты файла БД не изменились.
+  - Временные файлы создаются в `%TEMP%\DubIKlen_Tests\` и удаляются в `Dispose` (включая `.bak`).
+- **Smoke-тест `UiSmokeTests`:** добавлено создание `InfoWindow("Функционал", "тестовый текст")`, показ, проверка `Title == "Функционал"` и закрытие. `PasswordPromptWindow.Ask` (модальный) не вызывался.
+- Первый прогон: 16/18 — упали 2 новых теста из-за чтения файла БД при открытом пуле SQLite (ошибка тестовой обвязки, не BackupService); в тестах добавлен `SqliteConnection.ClearAllPools()` перед чтением байт БД, предупреждение xUnit2013 устранено.
+- Итог: `dotnet build DubIKlen.csproj -c Debug` — 0 ошибок, 0 предупреждений; `dotnet test Tests\DubIKlen.Tests\DubIKlen.Tests.csproj -c Debug` — 18/18 пройдено.
+- Открытых дефектов нет. `BUGS.md` без изменений. Вердикт: **QA APPROVED**.

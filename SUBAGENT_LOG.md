@@ -15,3 +15,17 @@
 - 2026-12-29 04:41 | QA | Начал повторную проверку: справки в истории изменений (изучаю проект и тесты)
 - 2026-12-29 04:41 | QA | Изучил CertificateService, репозитории, RecordEditViewModel, MainWindow.xaml.cs и тесты; обновляю UiSmokeTests.cs и добавляю тест истории справок в CoreTests.cs
 - 2026-12-29 04:42 | QA | Обновил UiSmokeTests.cs (new CertificateService(new CertificateRepository(), logs)), добавил тест CertificateService_Add_And_Delete_WriteChangeLog в CoreTests.cs; сборка 0 ошибок/0 предупреждений, тесты 14/14; обновил QA_REPORT.md (раздел 8, QA APPROVED)
+- 2026-12-29 04:54 | Backend | Начал задачу: читаю ARCHITECTURE.md, Data/Database, существующие сервисы и csproj для BackupService
+- 2026-12-29 04:54 | Графический дизайнер | Начинаю: перегенерация Assets\app.ico (белый круг с красным крестом) и обновление ASSETS.md
+- 2026-12-29 04:56 | Графический дизайнер | Готово: Assets\app.ico перегенерирован (белый круг с красным крестом, прозрачный фон, светло-серая обводка; 16/32/48/256 PNG внутри ICO, 8982 байта); ASSETS.md обновлён; dotnet build DubIKlen.csproj -c Debug — успешно, 0 ошибок, 0 предупреждений
+- 2026-12-29 04:56 | Backend | Создан Services/BackupService.cs (Export/Import: VACUUM, Brotli, AES-256-GCM, проверка целостности и таблиц); запускаю сборку
+- 2026-12-29 04:57 | Backend | BackupService проверен сквозным сценарием (экспорт/импорт, неверный пароль, повреждённые файлы, .bak); сборка Debug: 0 ошибок, 0 предупреждений. Задача завершена
+- 05:00 | Frontend | Начало: читаю навык, устав и проект
+- 2026-12-29 05:02 | Frontend | Изучил навык, устав, MainWindow, Styles, BackupService; приступаю к правкам меню и окнам
+- 2026-12-29 05:04 | Frontend | Готово: меню Файл/Помощь в MainWindow.xaml, обработчики в MainWindow.xaml.cs, созданы Views/InfoWindow и Views/PasswordPromptWindow; запускаю сборку
+- 2026-12-29 05:05 | Frontend | Сборка dotnet build DubIKlen.csproj -c Debug: успешно, 0 ошибок, 0 предупреждений. Задача завершена
+- 2026-12-29 05:08 | QA | Начал проверку: читаю BackupService, тесты, QA_REPORT; далее добавлю тесты BackupService и прогоню сборку/тесты
+- 2026-12-29 05:09 | QA | Прочитал BackupService, Database, тесты и MainWindow; добавляю тесты BackupService в CoreTests и InfoWindow в UiSmokeTests
+- 2026-12-29 05:10 | QA | Тесты BackupService (4 шт.) и InfoWindow добавлены; запускаю dotnet build
+- 2026-12-29 05:11 | QA | Сборка успешна; dotnet test: 16/18 — 2 новых теста упали из-за чтения файла БД при открытом пуле SQLite (ошибка в самих тестах, не в BackupService); исправляю тесты (ClearAllPools перед чтением байт БД)
+- 2026-12-29 05:12 | QA | Повторный прогон: build 0 ошибок/0 предупреждений, dotnet test 18/18; обновлён QA_REPORT.md (раздел 9), вердикт QA APPROVED, BUGS.md без изменений

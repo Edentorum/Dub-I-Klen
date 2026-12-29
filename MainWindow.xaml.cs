@@ -7,17 +7,32 @@ using DubIKlen.Models;
 using DubIKlen.Services;
 using DubIKlen.ViewModels;
 using DubIKlen.Views;
+using Microsoft.Win32;
 
 namespace DubIKlen;
 
 public partial class MainWindow : Window
 {
+    private const string FeaturesText =
+        "Возможности программы «Дуб и Клён»:\n\n" +
+        "• Пациенты: карточка пациента (ФИО, дата рождения, личный номер, подразделение, звание, должность, контакты), " +
+        "личный номер с жёсткой маской АБ-123456, поиск по ФИО и личному номеру, статус из последней записи.\n" +
+        "• История происшествий: накопительные записи (дата, описание), статусы «Дуб», «Клён», «Списан», " +
+        "состояния «Болеет до даты», «Длительно», «Ожидает медицинской комиссии», дата «болеет до».\n" +
+        "• Журнал изменений: автоматическая фиксация правок данных пациента, записей и справок; окно «История изменений».\n" +
+        "• Справки из госпиталя: импорт JPG/PNG, сжатие и хранение в БД, название и дата/время импорта, " +
+        "просмотр с масштабом и перетаскиванием.\n" +
+        "• Сохранение и открытие базы: архив .dkbak (сжат и зашифрован паролем) для переноса на флешке.\n" +
+        "• Обновление программы через GitHub Releases: фоновая и ручная проверка, окно обновления.\n" +
+        "• Тема как в системе (светлая/тёмная), сохранение состояния и размеров окна.";
+
     private readonly SettingsRepository _settings;
     private readonly PatientService _patientService;
     private readonly MedicalRecordService _recordService;
     private readonly ChangeLogRepository _changeLogs;
     private readonly CertificateService _certificateService;
     private readonly UpdateService _updateService;
+    private readonly BackupService _backupService;
     private readonly MainViewModel _vm;
 
     public MainWindow()
@@ -31,6 +46,7 @@ public partial class MainWindow : Window
         _patientService = new PatientService(patientRepo, recordRepo, _changeLogs);
         _recordService = new MedicalRecordService(recordRepo, _changeLogs);
         _updateService = new UpdateService();
+        _backupService = new BackupService();
         _settings = new SettingsRepository();
         _vm = new MainViewModel(_patientService, _recordService, _updateService);
         DataContext = _vm;
@@ -171,6 +187,91 @@ public partial class MainWindow : Window
     private void RecordsGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
         if (RecordsGrid.SelectedItem is MedicalRecord) EditRecordButton_Click(sender, e);
+    }
+
+    private void SaveDatabaseMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new SaveFileDialog
+        {
+            Title = "Сохранение базы",
+            Filter = "Архив базы «Дуб и Клён» (*.dkbak)|*.dkbak",
+            DefaultExt = BackupService.FileExtension,
+            AddExtension = true,
+            FileName = $"dub_klen_{DateTime.Now:yyyy-MM-dd}.dkbak"
+        };
+        if (dlg.ShowDialog(this) != true) return;
+
+        var pwd = PasswordPromptWindow.Ask(this, "Сохранение базы", "Придумайте пароль для архива", confirm: true);
+        if (pwd == null) return;
+
+        try
+        {
+            _backupService.Export(dlg.FileName, pwd);
+            MessageBox.Show(this, $"База сохранена:\n{dlg.FileName}", "Сохранение базы",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (ValidationException ex)
+        {
+            MessageBox.Show(this, ex.Message, "Сохранение базы", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"Не удалось сохранить базу: {ex.Message}", "Сохранение базы",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void OpenDatabaseMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog
+        {
+            Title = "Открытие базы",
+            Filter = "Архив базы «Дуб и Клён» (*.dkbak)|*.dkbak|Все файлы (*.*)|*.*"
+        };
+        if (dlg.ShowDialog(this) != true) return;
+
+        var pwd = PasswordPromptWindow.Ask(this, "Открыть базу", "Введите пароль архива", confirm: false);
+        if (pwd == null) return;
+
+        var confirm = MessageBox.Show(this, "Текущая база будет заменена данными из архива. Продолжить?",
+            "Открыть базу", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (confirm != MessageBoxResult.Yes) return;
+
+        try
+        {
+            _backupService.Import(dlg.FileName, pwd);
+            _vm.Refresh();
+            MessageBox.Show(this, "База загружена.", "Открыть базу", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (ValidationException ex)
+        {
+            MessageBox.Show(this, ex.Message, "Открыть базу", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"Не удалось открыть базу: {ex.Message}", "Открыть базу",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void FeaturesMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new InfoWindow("Функционал", FeaturesText.Replace("\n", Environment.NewLine)) { Owner = this };
+        window.ShowDialog();
+    }
+
+    private void AboutMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        var text =
+            "Дуб и Клён — локальный медицинский учёт\n\n" +
+            $"Версия: {_updateService.CurrentVersionText}\n\n" +
+            "Автор идеи: Telegram: @Edentorum\n" +
+            "Вопросы и предложения по программе: Telegram: @Edentorum\n\n" +
+            "Репозитории:\n" +
+            "GitHub: https://github.com/Edentorum/Dub-I-Klen\n" +
+            "GitFlic: https://gitflic.ru/project/edentorum/dub-i-klen";
+        var window = new InfoWindow("О программе", text.Replace("\n", Environment.NewLine)) { Owner = this };
+        window.ShowDialog();
     }
 
     private async void CheckUpdatesMenuItem_Click(object sender, RoutedEventArgs e)
