@@ -30,6 +30,8 @@ public static class ChangeLogService
         AddDiff(parts, "Статус", oldR.Status, newR.Status);
         AddDiff(parts, "Состояние", oldR.Condition, newR.Condition);
         AddDiff(parts, "Болеет до", FormatDateNullable(oldR.SickUntilDate), FormatDateNullable(newR.SickUntilDate));
+        AddDiff(parts, "Подразделение", oldR.Unit, newR.Unit);
+        AddDiff(parts, "Дата перевода", FormatDateNullable(oldR.TransferDate), FormatDateNullable(newR.TransferDate));
         return string.Join("; ", parts);
     }
 

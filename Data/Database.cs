@@ -35,6 +35,8 @@ CREATE TABLE IF NOT EXISTS MedicalRecords (
     Status TEXT NOT NULL,
     Condition TEXT NOT NULL,
     SickUntilDate TEXT NULL,
+    Unit TEXT NOT NULL DEFAULT '',
+    TransferDate TEXT NULL,
     CreatedAt TEXT NOT NULL
 );
 
@@ -71,10 +73,43 @@ CREATE INDEX IF NOT EXISTS IX_Certificates_RecordId ON Certificates(RecordId);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
 
         using var conn = OpenConnection();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = Schema;
-        cmd.ExecuteNonQuery();
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.CommandText = Schema;
+            cmd.ExecuteNonQuery();
+        }
+        Migrate(conn);
         IsInitialized = true;
+    }
+
+    /// <summary>
+    /// Доводит схему существующей БД до актуальной: добавляет колонки записей
+    /// «Подразделение» и «Дата перевода», если их ещё нет.
+    /// </summary>
+    private static void Migrate(SqliteConnection conn)
+    {
+        var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var info = conn.CreateCommand())
+        {
+            info.CommandText = "PRAGMA table_info(MedicalRecords);";
+            using var reader = info.ExecuteReader();
+            while (reader.Read()) columns.Add(reader.GetString(1));
+        }
+
+        if (!columns.Contains("Unit"))
+            Exec(conn, "ALTER TABLE MedicalRecords ADD COLUMN Unit TEXT NOT NULL DEFAULT '';");
+        if (!columns.Contains("TransferDate"))
+            Exec(conn, "ALTER TABLE MedicalRecords ADD COLUMN TransferDate TEXT NULL;");
+
+        // Старые записи без подразделения: считаем, что подразделение совпадает с карточкой пациента (до заболевания).
+        Exec(conn, "UPDATE MedicalRecords SET Unit = COALESCE((SELECT Unit FROM Patients WHERE Patients.Id = MedicalRecords.PatientId), '') WHERE Unit = '';");
+    }
+
+    private static void Exec(SqliteConnection conn, string sql)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.ExecuteNonQuery();
     }
 
     public static SqliteConnection OpenConnection()

@@ -146,6 +146,8 @@
                         <DataGrid Grid.Row="3" x:Name="RecordsGrid" ItemsSource="{Binding Records}" MouseDoubleClick="RecordsGrid_MouseDoubleClick">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Дата" Binding="{Binding IncidentDate, StringFormat={}{0:dd.MM.yyyy}}" Width="Auto"/>
+                                <DataGridTextColumn Header="Подразделение" Binding="{Binding Unit}" Width="Auto"/>
+                                <DataGridTextColumn Header="Дата перевода" Binding="{Binding TransferDate, StringFormat={}{0:dd.MM.yyyy}}" Width="Auto"/>
                                 <DataGridTextColumn Header="Статус" Binding="{Binding Status}" Width="Auto"/>
                                 <DataGridTextColumn Header="Состояние" Binding="{Binding Condition}" Width="Auto"/>
                                 <DataGridTextColumn Header="Болеет до" Binding="{Binding SickUntilDate, StringFormat={}{0:dd.MM.yyyy}}" Width="Auto"/>

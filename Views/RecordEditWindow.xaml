@@ -16,6 +16,7 @@
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
                 <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,0,10">
@@ -29,16 +30,26 @@
                 </StackPanel>
 
                 <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,0,10">
+                    <TextBlock Text="Подразделение * (после заболевания)" Foreground="{DynamicResource Brush.TextSecondary}" FontSize="12" Margin="0,0,0,4"/>
+                    <ComboBox ItemsSource="{Binding Units}" SelectedItem="{Binding Unit, Mode=TwoWay}" MinHeight="32"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,0,0,10">
+                    <TextBlock Text="Дата перевода в новое подразделение" Foreground="{DynamicResource Brush.TextSecondary}" FontSize="12" Margin="0,0,0,4"/>
+                    <DatePicker SelectedDate="{Binding TransferDate, Mode=TwoWay}" IsEnabled="{Binding IsTransferDateEnabled}"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,0,0,10">
                     <TextBlock Text="Состояние *" Foreground="{DynamicResource Brush.TextSecondary}" FontSize="12" Margin="0,0,0,4"/>
                     <ComboBox ItemsSource="{Binding Conditions}" SelectedItem="{Binding Condition, Mode=TwoWay}" MinHeight="32"/>
                 </StackPanel>
 
-                <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,0,0,10">
+                <StackPanel Grid.Row="2" Grid.Column="2" Margin="0,0,0,10">
                     <TextBlock Text="Болеет до" Foreground="{DynamicResource Brush.TextSecondary}" FontSize="12" Margin="0,0,0,4"/>
                     <DatePicker SelectedDate="{Binding SickUntilDate, Mode=TwoWay}" IsEnabled="{Binding IsSickUntilEnabled}"/>
                 </StackPanel>
 
-                <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3">
+                <StackPanel Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="3">
                     <TextBlock Text="Описание" Foreground="{DynamicResource Brush.TextSecondary}" FontSize="12" Margin="0,0,0,4"/>
                     <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" Height="90" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
                 </StackPanel>

@@ -53,8 +53,8 @@
                 </StackPanel>
 
                 <StackPanel Grid.Row="3" Grid.Column="0" Margin="0,0,0,10">
-                    <TextBlock Text="Подразделение *" Foreground="{DynamicResource Brush.TextSecondary}" FontSize="12" Margin="0,0,0,4"/>
-                    <TextBox Text="{Binding Unit, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Text="Подразделение * (до заболевания)" Foreground="{DynamicResource Brush.TextSecondary}" FontSize="12" Margin="0,0,0,4"/>
+                    <ComboBox ItemsSource="{Binding Units}" SelectedItem="{Binding Unit, Mode=TwoWay}" MinHeight="32"/>
                 </StackPanel>
                 <StackPanel Grid.Row="3" Grid.Column="2" Margin="0,0,0,10">
                     <TextBlock Text="Звание *" Foreground="{DynamicResource Brush.TextSecondary}" FontSize="12" Margin="0,0,0,4"/>

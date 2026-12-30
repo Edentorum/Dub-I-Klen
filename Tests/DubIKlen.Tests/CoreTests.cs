@@ -4,6 +4,7 @@ using System.Threading;
 using DubIKlen.Data;
 using DubIKlen.Models;
 using DubIKlen.Services;
+using DubIKlen.ViewModels;
 using Microsoft.Data.Sqlite;
 using Xunit;
 
@@ -31,7 +32,7 @@ public sealed class CoreTests : IDisposable
         _logs = new ChangeLogRepository();
         _certificates = new CertificateRepository();
         _patientService = new PatientService(_patients, _records, _logs);
-        _recordService = new MedicalRecordService(_records, _logs);
+        _recordService = new MedicalRecordService(_records, _logs, _patients);
     }
 
     public void Dispose()
@@ -54,7 +55,7 @@ public sealed class CoreTests : IDisposable
         MiddleName = "Иванович",
         BirthDate = new DateTime(1990, 1, 1),
         PersonalNumber = number,
-        Unit = "1 взвод",
+        Unit = "ГАДн - Управление",
         Rank = "рядовой",
         Position = "стрелок"
     };
@@ -67,7 +68,8 @@ public sealed class CoreTests : IDisposable
             IncidentDate = new DateTime(2026, 1, 10),
             Status = Lookups.StatusKlen,
             Condition = Lookups.ConditionLong,
-            Description = "Тестовая запись"
+            Description = "Тестовая запись",
+            Unit = Lookups.PatientUnits[0]
         };
         var id = _recordService.Create(rec);
         return _records.GetById(id)!;
@@ -151,7 +153,8 @@ public sealed class CoreTests : IDisposable
             Status = Lookups.StatusDub,
             Condition = Lookups.ConditionSickUntil,
             SickUntilDate = new DateTime(2026, 2, 1),
-            Description = "Тест"
+            Description = "Тест",
+            Unit = Lookups.PatientUnits[0]
         };
         var recId = _recordService.Create(rec);
         Assert.True(recId > 0);
@@ -284,10 +287,10 @@ public sealed class CoreTests : IDisposable
     }
 
     [Fact]
-    public void UpdateService_CurrentVersion_Is_1_0_0()
+    public void UpdateService_CurrentVersion_Is_1_1_0()
     {
         var service = new UpdateService();
-        Assert.Equal("1.0.0", service.CurrentVersionText);
+        Assert.Equal("1.1.0", service.CurrentVersionText);
     }
 
     [Fact]
@@ -403,5 +406,151 @@ public sealed class CoreTests : IDisposable
         Assert.Equal(dbBefore, File.ReadAllBytes(_dbPath));
         var after = _patientService.GetAll();
         Assert.Equal(2, after.Count);
+    }
+
+    [Fact]
+    public void Lookups_Units_Lists_Are_Correct()
+    {
+        Assert.Equal(new[]
+        {
+            "ГАДн - Управление", "ГАДн - 1ГАБ", "ГАДн - 2ГАБ", "ГАДн - 3ГАБ", "ГАДн - ВУД", "ГАДн - ВОД"
+        }, Lookups.PatientUnits);
+        Assert.Equal(7, Lookups.RecordUnits.Length);
+        Assert.Equal(Lookups.PatientUnits, Lookups.RecordUnits.Take(6).ToArray());
+        Assert.Equal("Рез.Бат.", Lookups.RecordUnits[6]);
+    }
+
+    [Fact]
+    public void Patient_Unit_MustBeFromFixedList()
+    {
+        var p = MakePatient();
+        p.Unit = "1 взвод";
+        Assert.Throws<ValidationException>(() => _patientService.Create(p));
+    }
+
+    [Fact]
+    public void Record_UnitChange_RequiresTransferDate_AndLogsChanges()
+    {
+        var patientId = _patientService.Create(MakePatient()); // карточка: ГАДн - Управление
+        var rec = new MedicalRecord
+        {
+            PatientId = patientId,
+            IncidentDate = new DateTime(2026, 1, 10),
+            Status = Lookups.StatusDub,
+            Condition = Lookups.ConditionLong,
+            Unit = "ГАДн - 2ГАБ"
+        };
+        // подразделение в записи отличается от карточки, а даты перевода нет — ошибка
+        Assert.Throws<ValidationException>(() => _recordService.Create(rec));
+
+        rec.TransferDate = new DateTime(2026, 2, 1);
+        var id = _recordService.Create(rec);
+        var saved = _records.GetById(id)!;
+        Assert.Equal("ГАДн - 2ГАБ", saved.Unit);
+        Assert.Equal(new DateTime(2026, 2, 1), saved.TransferDate);
+
+        // правка: подразделение вернули как в карточке → дата перевода очищается
+        var original = _records.GetById(id)!;
+        var edited = _records.GetById(id)!;
+        edited.Unit = Lookups.PatientUnits[0];
+        edited.TransferDate = new DateTime(2026, 2, 5);
+        _recordService.Update(original, edited);
+        var after = _records.GetById(id)!;
+        Assert.Equal("ГАДн - Управление", after.Unit);
+        Assert.Null(after.TransferDate);
+        var logs = _logs.GetByPatient(patientId);
+        Assert.Contains(logs, l => l.ChangeDescription.Contains("Подразделение: 'ГАДн - 2ГАБ' -> 'ГАДн - Управление'"));
+        Assert.Contains(logs, l => l.ChangeDescription.Contains("Дата перевода: '01.02.2026' -> ''"));
+
+        // правка обратно на другое подразделение с датой
+        var original2 = _records.GetById(id)!;
+        var edited2 = _records.GetById(id)!;
+        edited2.Unit = "Рез.Бат.";
+        edited2.TransferDate = new DateTime(2026, 3, 1);
+        _recordService.Update(original2, edited2);
+        var after2 = _records.GetById(id)!;
+        Assert.Equal("Рез.Бат.", after2.Unit);
+        Assert.Equal(new DateTime(2026, 3, 1), after2.TransferDate);
+        var logs2 = _logs.GetByPatient(patientId);
+        Assert.Contains(logs2, l => l.ChangeDescription.Contains("Подразделение: 'ГАДн - Управление' -> 'Рез.Бат.'"));
+        Assert.Contains(logs2, l => l.ChangeDescription.Contains("Дата перевода: '' -> '01.03.2026'"));
+    }
+
+    [Fact]
+    public void Record_Unit_MustBeFromRecordList()
+    {
+        var patientId = _patientService.Create(MakePatient());
+        var rec = new MedicalRecord
+        {
+            PatientId = patientId,
+            IncidentDate = new DateTime(2026, 1, 10),
+            Status = Lookups.StatusDub,
+            Condition = Lookups.ConditionLong,
+            Unit = "Другое подразделение"
+        };
+        Assert.Throws<ValidationException>(() => _recordService.Create(rec));
+    }
+
+    [Fact]
+    public void RecordEditViewModel_TransferDate_Enabled_Only_WhenUnitDiffers()
+    {
+        var patientId = _patientService.Create(MakePatient()); // карточка: ГАДн - Управление
+        var certs = new CertificateService(_certificates, _logs);
+        var vm = new RecordEditViewModel(patientId, Lookups.PatientUnits[0], null, _recordService, certs);
+
+        Assert.Equal(Lookups.PatientUnits[0], vm.Unit);
+        Assert.False(vm.IsTransferDateEnabled);
+        Assert.False(vm.IsUnitChanged);
+
+        vm.Unit = "ГАДн - 2ГАБ";
+        Assert.True(vm.IsTransferDateEnabled);
+        Assert.True(vm.IsUnitChanged);
+        vm.TransferDate = new DateTime(2026, 2, 1);
+        Assert.Equal(new DateTime(2026, 2, 1), vm.TransferDate);
+
+        vm.Unit = Lookups.PatientUnits[0];
+        Assert.False(vm.IsTransferDateEnabled);
+        Assert.Null(vm.TransferDate);
+    }
+
+    [Fact]
+    public void Database_Initialize_MigratesOldRecords_WithoutUnitColumns()
+    {
+        var oldDbPath = Path.Combine(Path.GetTempPath(), "DubIKlen_Tests", "mig_" + Guid.NewGuid().ToString("N") + ".db");
+        _tempFiles.Add(oldDbPath);
+        using (var conn = new SqliteConnection($"Data Source={oldDbPath}"))
+        {
+            conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = @"
+CREATE TABLE Patients (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT, LastName TEXT NOT NULL, FirstName TEXT NOT NULL, MiddleName TEXT NOT NULL DEFAULT '',
+    BirthDate TEXT NOT NULL, PersonalNumber TEXT NOT NULL UNIQUE, Unit TEXT NOT NULL, Rank TEXT NOT NULL, Position TEXT NOT NULL,
+    Phone TEXT NOT NULL DEFAULT '', Telegram TEXT NOT NULL DEFAULT '', MaxAccount TEXT NOT NULL DEFAULT '',
+    CreatedAt TEXT NOT NULL, UpdatedAt TEXT NOT NULL);
+CREATE TABLE MedicalRecords (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT, PatientId INTEGER NOT NULL, IncidentDate TEXT NOT NULL, Description TEXT NOT NULL DEFAULT '',
+    Status TEXT NOT NULL, Condition TEXT NOT NULL, SickUntilDate TEXT NULL, CreatedAt TEXT NOT NULL);
+INSERT INTO Patients (LastName, FirstName, MiddleName, BirthDate, PersonalNumber, Unit, Rank, Position, Phone, Telegram, MaxAccount, CreatedAt, UpdatedAt)
+VALUES ('Иванов','Иван','','1990-01-01','АБ-123456','ГАДн - 1ГАБ','рядовой','стрелок','','','','2026-01-01 10:00:00','2026-01-01 10:00:00');
+INSERT INTO MedicalRecords (PatientId, IncidentDate, Description, Status, Condition, SickUntilDate, CreatedAt)
+VALUES (1,'2026-01-10','Старая запись','Дуб','Длительно',NULL,'2026-01-10 10:00:00');";
+            cmd.ExecuteNonQuery();
+        }
+        SqliteConnection.ClearAllPools();
+
+        try
+        {
+            Database.Initialize(oldDbPath);
+            var repo = new MedicalRecordRepository();
+            var rec = Assert.Single(repo.GetByPatient(1));
+            Assert.Equal("ГАДн - 1ГАБ", rec.Unit);
+            Assert.Null(rec.TransferDate);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            Database.Initialize(_dbPath);
+        }
     }
 }

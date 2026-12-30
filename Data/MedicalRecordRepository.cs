@@ -6,7 +6,7 @@ namespace DubIKlen.Data;
 public sealed class MedicalRecordRepository
 {
     private const string SelectColumns =
-        "Id, PatientId, IncidentDate, Description, Status, Condition, SickUntilDate, CreatedAt";
+        "Id, PatientId, IncidentDate, Description, Status, Condition, SickUntilDate, CreatedAt, Unit, TransferDate";
 
     public List<MedicalRecord> GetByPatient(int patientId)
     {
@@ -34,8 +34,8 @@ public sealed class MedicalRecordRepository
     {
         using var conn = Database.OpenConnection();
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = @"INSERT INTO MedicalRecords (PatientId, IncidentDate, Description, Status, Condition, SickUntilDate, CreatedAt)
-VALUES ($patientId, $incidentDate, $description, $status, $condition, $sickUntilDate, $createdAt);
+        cmd.CommandText = @"INSERT INTO MedicalRecords (PatientId, IncidentDate, Description, Status, Condition, SickUntilDate, Unit, TransferDate, CreatedAt)
+VALUES ($patientId, $incidentDate, $description, $status, $condition, $sickUntilDate, $unit, $transferDate, $createdAt);
 SELECT last_insert_rowid();";
         AddParams(cmd, r);
         cmd.Parameters.AddWithValue("$createdAt", Database.ToDbDateTime(r.CreatedAt));
@@ -48,7 +48,7 @@ SELECT last_insert_rowid();";
         using var cmd = conn.CreateCommand();
         cmd.CommandText = @"UPDATE MedicalRecords SET
 IncidentDate = $incidentDate, Description = $description, Status = $status,
-Condition = $condition, SickUntilDate = $sickUntilDate
+Condition = $condition, SickUntilDate = $sickUntilDate, Unit = $unit, TransferDate = $transferDate
 WHERE Id = $id;";
         AddParams(cmd, r);
         cmd.Parameters.AddWithValue("$id", r.Id);
@@ -63,6 +63,8 @@ WHERE Id = $id;";
         cmd.Parameters.AddWithValue("$status", r.Status);
         cmd.Parameters.AddWithValue("$condition", r.Condition);
         cmd.Parameters.AddWithValue("$sickUntilDate", r.SickUntilDate.HasValue ? (object)Database.ToDbDate(r.SickUntilDate.Value) : DBNull.Value);
+        cmd.Parameters.AddWithValue("$unit", r.Unit ?? string.Empty);
+        cmd.Parameters.AddWithValue("$transferDate", r.TransferDate.HasValue ? (object)Database.ToDbDate(r.TransferDate.Value) : DBNull.Value);
     }
 
     private static MedicalRecord Map(SqliteDataReader r) => new()
@@ -74,6 +76,8 @@ WHERE Id = $id;";
         Status = r.GetString(4),
         Condition = r.GetString(5),
         SickUntilDate = r.IsDBNull(6) ? null : Database.ParseDate(r.GetString(6)),
-        CreatedAt = Database.ParseDateTime(r.GetString(7))
+        CreatedAt = Database.ParseDateTime(r.GetString(7)),
+        Unit = r.IsDBNull(8) ? string.Empty : r.GetString(8),
+        TransferDate = r.IsDBNull(9) ? null : Database.ParseDate(r.GetString(9))
     };
 }

@@ -13,10 +13,10 @@ public partial class RecordEditWindow : Window
 {
     private readonly RecordEditViewModel _vm;
 
-    public RecordEditWindow(int patientId, MedicalRecord? existing, MedicalRecordService recordService, CertificateService certificateService)
+    public RecordEditWindow(int patientId, string patientUnit, MedicalRecord? existing, MedicalRecordService recordService, CertificateService certificateService)
     {
         InitializeComponent();
-        _vm = new RecordEditViewModel(patientId, existing, recordService, certificateService);
+        _vm = new RecordEditViewModel(patientId, patientUnit, existing, recordService, certificateService);
         DataContext = _vm;
         if (!_vm.CanManageCertificates) CertificatesPanel.IsEnabled = false;
     }

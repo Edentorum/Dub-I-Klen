@@ -53,7 +53,7 @@ public sealed class UiSmokeTests
         var logs = new ChangeLogRepository();
         var certificates = new CertificateService(new CertificateRepository(), logs);
         var patientService = new PatientService(patients, records, logs);
-        var recordService = new MedicalRecordService(records, logs);
+        var recordService = new MedicalRecordService(records, logs, patients);
 
         var patientId = patientService.Create(new Patient
         {
@@ -61,7 +61,7 @@ public sealed class UiSmokeTests
             FirstName = "Иван",
             BirthDate = new DateTime(1990, 1, 1),
             PersonalNumber = "АБ-123456",
-            Unit = "1 взвод",
+            Unit = "ГАДн - Управление",
             Rank = "рядовой",
             Position = "стрелок"
         });
@@ -70,7 +70,8 @@ public sealed class UiSmokeTests
             PatientId = patientId,
             IncidentDate = DateTime.Today,
             Status = Lookups.StatusDub,
-            Condition = Lookups.ConditionLong
+            Condition = Lookups.ConditionLong,
+            Unit = "ГАДн - Управление"
         });
         var record = recordService.GetByPatient(patientId).First(r => r.Id == recordId);
 
@@ -100,7 +101,7 @@ public sealed class UiSmokeTests
             datePicker.IsDropDownOpen = false;
             patientWindow.Close();
 
-            var recordWindow = new RecordEditWindow(patientId, record, recordService, certificates);
+            var recordWindow = new RecordEditWindow(patientId, "ГАДн - Управление", record, recordService, certificates);
             recordWindow.Show();
             recordWindow.UpdateLayout();
             var combo = FindChild<ComboBox>(recordWindow);

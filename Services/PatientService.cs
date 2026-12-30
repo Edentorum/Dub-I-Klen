@@ -64,6 +64,7 @@ public sealed class PatientService
         if (!PersonalNumberRegex.IsMatch(p.PersonalNumber))
             throw new ValidationException("Личный номер должен быть в формате АБ-123456 (2 заглавные русские буквы, тире, 6 цифр).");
         if (string.IsNullOrWhiteSpace(p.Unit)) throw new ValidationException("Укажите подразделение.");
+        if (!Lookups.PatientUnits.Contains(p.Unit)) throw new ValidationException("Выберите подразделение из списка.");
         if (string.IsNullOrWhiteSpace(p.Rank)) throw new ValidationException("Укажите звание.");
         if (string.IsNullOrWhiteSpace(p.Position)) throw new ValidationException("Укажите должность.");
         if (_patients.PersonalNumberExists(p.PersonalNumber, p.Id == 0 ? null : p.Id))

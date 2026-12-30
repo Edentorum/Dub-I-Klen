@@ -37,6 +37,7 @@ public sealed class PatientEditViewModel : ObservableObject
     public string Phone { get => _phone; set => SetProperty(ref _phone, value); }
     public string Telegram { get => _telegram; set => SetProperty(ref _telegram, value); }
     public string MaxAccount { get => _maxAccount; set => SetProperty(ref _maxAccount, value); }
+    public string[] Units => Lookups.PatientUnits;
 
     public PatientEditViewModel(Patient? existing, PatientService service)
     {

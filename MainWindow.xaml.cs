@@ -44,7 +44,7 @@ public partial class MainWindow : Window
         _changeLogs = new ChangeLogRepository();
         _certificateService = new CertificateService(new CertificateRepository(), _changeLogs);
         _patientService = new PatientService(patientRepo, recordRepo, _changeLogs);
-        _recordService = new MedicalRecordService(recordRepo, _changeLogs);
+        _recordService = new MedicalRecordService(recordRepo, _changeLogs, patientRepo);
         _updateService = new UpdateService();
         _backupService = new BackupService();
         _settings = new SettingsRepository();
@@ -166,7 +166,7 @@ public partial class MainWindow : Window
     private void AddRecordButton_Click(object sender, RoutedEventArgs e)
     {
         if (_vm.SelectedPatient == null) return;
-        var window = new RecordEditWindow(_vm.SelectedPatient.Id, null, _recordService, _certificateService) { Owner = this };
+        var window = new RecordEditWindow(_vm.SelectedPatient.Id, _vm.SelectedPatient.Unit, null, _recordService, _certificateService) { Owner = this };
         if (window.ShowDialog() == true) _vm.Refresh();
     }
 
@@ -178,7 +178,7 @@ public partial class MainWindow : Window
             MessageBox.Show(this, "Выберите запись в таблице.", "Записи", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
-        var window = new RecordEditWindow(_vm.SelectedPatient.Id, record, _recordService, _certificateService) { Owner = this };
+        var window = new RecordEditWindow(_vm.SelectedPatient.Id, _vm.SelectedPatient.Unit, record, _recordService, _certificateService) { Owner = this };
         if (window.ShowDialog() == true) _vm.Refresh();
     }
 

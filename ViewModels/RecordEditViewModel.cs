@@ -7,6 +7,7 @@ namespace DubIKlen.ViewModels;
 public sealed class RecordEditViewModel : ObservableObject
 {
     private readonly int _patientId;
+    private readonly string _patientUnit;
     private readonly MedicalRecord? _original;
     private readonly MedicalRecordService _recordService;
     private readonly CertificateService _certificateService;
@@ -16,6 +17,8 @@ public sealed class RecordEditViewModel : ObservableObject
     private string _status = Lookups.StatusDub;
     private string _condition = Lookups.ConditionLong;
     private DateTime? _sickUntilDate;
+    private string _unit = string.Empty;
+    private DateTime? _transferDate;
     private string _error = string.Empty;
 
     public bool IsNew => _original == null;
@@ -43,11 +46,31 @@ public sealed class RecordEditViewModel : ObservableObject
     public string[] Statuses => Lookups.Statuses;
     public string[] Conditions => Lookups.Conditions;
 
+    // Подразделение записи («после заболевания») и дата перевода в новое подразделение.
+    public string[] Units => Lookups.RecordUnits;
+
+    public string Unit
+    {
+        get => _unit;
+        set
+        {
+            if (!SetProperty(ref _unit, value)) return;
+            OnPropertyChanged(nameof(IsUnitChanged));
+            OnPropertyChanged(nameof(IsTransferDateEnabled));
+            if (!IsUnitChanged) TransferDate = null;
+        }
+    }
+
+    public bool IsUnitChanged => !string.Equals(_unit ?? string.Empty, _patientUnit, StringComparison.Ordinal);
+    public bool IsTransferDateEnabled => IsUnitChanged;
+    public DateTime? TransferDate { get => _transferDate; set => SetProperty(ref _transferDate, value); }
+
     public ObservableCollection<CertificateItemViewModel> Certificates { get; } = new();
 
-    public RecordEditViewModel(int patientId, MedicalRecord? existing, MedicalRecordService recordService, CertificateService certificateService)
+    public RecordEditViewModel(int patientId, string patientUnit, MedicalRecord? existing, MedicalRecordService recordService, CertificateService certificateService)
     {
         _patientId = patientId;
+        _patientUnit = patientUnit ?? string.Empty;
         _original = existing;
         _recordService = recordService;
         _certificateService = certificateService;
@@ -59,6 +82,12 @@ public sealed class RecordEditViewModel : ObservableObject
             Status = existing.Status;
             Condition = existing.Condition;
             SickUntilDate = existing.SickUntilDate;
+            Unit = existing.Unit;
+            TransferDate = existing.TransferDate;
+        }
+        else
+        {
+            Unit = Lookups.RecordUnits.Contains(_patientUnit) ? _patientUnit : string.Empty;
         }
 
         ReloadCertificates();
@@ -83,6 +112,8 @@ public sealed class RecordEditViewModel : ObservableObject
             Status = Status ?? string.Empty,
             Condition = Condition ?? string.Empty,
             SickUntilDate = Condition == Lookups.ConditionSickUntil ? SickUntilDate : null,
+            Unit = (Unit ?? string.Empty).Trim(),
+            TransferDate = IsUnitChanged ? TransferDate : null,
             CreatedAt = _original?.CreatedAt ?? default
         };
 

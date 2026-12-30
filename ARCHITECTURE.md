@@ -288,3 +288,28 @@ public sealed class BackupService
 
 ### 12.4. Тесты (QA)
 - `BackupService`: экспорт создаёт файл с магией `DKBAK2`; байты не являются открытым SQLite; импорт восстанавливает данные; чужой/повреждённый/обрезанный файл → `ValidationException` без изменения текущей БД.
+
+## 13. Дополнения (30.12.2026): подразделения и дата перевода
+
+### 13.1. Справочники `Models/Lookups.cs`
+- `PatientUnits` (6): «ГАДн - Управление», «ГАДн - 1ГАБ», «ГАДн - 2ГАБ», «ГАДн - 3ГАБ», «ГАДн - ВУД», «ГАДн - ВОД» — подразделение карточки пациента («до заболевания»).
+- `RecordUnits` = `PatientUnits` + «Рез.Бат.» (7) — подразделение записи («после заболевания»).
+
+### 13.2. Модель и БД
+- `MedicalRecord`: добавлены `string Unit` и `DateTime? TransferDate`.
+- `Database.cs`: в `MedicalRecords` добавлены колонки `Unit TEXT NOT NULL DEFAULT ''`, `TransferDate TEXT NULL`; `Migrate(conn)` (вызывается из `Initialize`) через `PRAGMA table_info(MedicalRecords)` добавляет недостающие колонки `ALTER TABLE` и заполняет `Unit` старых записей из карточки пациента.
+- `MedicalRecordRepository`: `SelectColumns`, `Insert`, `Update`, `AddParams`, `Map` — с `Unit` и `TransferDate`.
+
+### 13.3. Сервисы
+- `PatientService.Validate`: `Unit` должен входить в `Lookups.PatientUnits` (иначе `ValidationException("Выберите подразделение из списка.")`).
+- `MedicalRecordService` принимает `PatientRepository` (конструктор `(records, logs, patients)`); `Validate`: `Unit` из `Lookups.RecordUnits`; если `Unit` != `Unit` карточки пациента → `TransferDate` обязательна (`ValidationException`), иначе `TransferDate = null`.
+- `ChangeLogService.BuildRecordChanges`: добавлены строки «Подразделение» и «Дата перевода».
+
+### 13.4. Интерфейс
+- `PatientEditViewModel.Units` → `Lookups.PatientUnits`; `PatientEditWindow.xaml`: «Подразделение * (до заболевания)» — `ComboBox` с жёстким списком.
+- `RecordEditViewModel` конструктор: `(patientId, patientUnit, existing, recordService, certificateService)`; свойства `Units` (`Lookups.RecordUnits`), `Unit`, `TransferDate`, `IsUnitChanged`, `IsTransferDateEnabled` (= `IsUnitChanged`); при возврате `Unit` к подразделению карточки `TransferDate` очищается; для новой записи `Unit` = подразделение карточки пациента.
+- `RecordEditWindow` конструктор: `(patientId, patientUnit, existing, ...)`; в XAML добавлены поля «Подразделение * (после заболевания)» (`ComboBox`) и «Дата перевода в новое подразделение» (`DatePicker`, `IsEnabled="{Binding IsTransferDateEnabled}"`).
+- `MainWindow.xaml`: в таблице записей добавлены колонки «Подразделение» и «Дата перевода»; вызовы `RecordEditWindow` передают `_vm.SelectedPatient.Unit`.
+
+### 13.5. Тесты (QA)
+- Добавлены: `Lookups_Units_Lists_Are_Correct`, `Patient_Unit_MustBeFromFixedList`, `Record_UnitChange_RequiresTransferDate_AndLogsChanges`, `Record_Unit_MustBeFromRecordList`, `RecordEditViewModel_TransferDate_Enabled_Only_WhenUnitDiffers`, `Database_Initialize_MigratesOldRecords_WithoutUnitColumns` (всего 24 теста).

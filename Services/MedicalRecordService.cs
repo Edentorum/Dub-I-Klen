@@ -7,11 +7,13 @@ public sealed class MedicalRecordService
 {
     private readonly MedicalRecordRepository _records;
     private readonly ChangeLogRepository _logs;
+    private readonly PatientRepository _patients;
 
-    public MedicalRecordService(MedicalRecordRepository records, ChangeLogRepository logs)
+    public MedicalRecordService(MedicalRecordRepository records, ChangeLogRepository logs, PatientRepository patients)
     {
         _records = records;
         _logs = logs;
+        _patients = patients;
     }
 
     public List<MedicalRecord> GetByPatient(int patientId) => _records.GetByPatient(patientId);
@@ -65,6 +67,21 @@ public sealed class MedicalRecordService
         else
         {
             r.SickUntilDate = null;
+        }
+
+        // Подразделение записи — «после заболевания»; подразделение карточки пациента — «до заболевания».
+        if (string.IsNullOrWhiteSpace(r.Unit)) throw new ValidationException("Выберите подразделение из списка.");
+        if (!Lookups.RecordUnits.Contains(r.Unit)) throw new ValidationException("Выберите подразделение из списка.");
+
+        var patientUnit = _patients.GetById(r.PatientId)?.Unit ?? string.Empty;
+        if (!string.Equals(patientUnit, r.Unit, StringComparison.Ordinal))
+        {
+            if (r.TransferDate == null)
+                throw new ValidationException("Укажите дату перевода — с какой даты пациент переведён в новое подразделение.");
+        }
+        else
+        {
+            r.TransferDate = null;
         }
     }
 }

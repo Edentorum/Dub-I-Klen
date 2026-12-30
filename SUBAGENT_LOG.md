@@ -33,3 +33,5 @@
 - 2026-12-29 20:59 | Тимлид | Готово: BackupService — DKBAK2 (SHA-256 фиксированной фразы, AES-256-GCM), MainWindow без запроса пароля, PasswordPromptWindow удалён, тесты 18/18, release-exe 72 725 819 байт (было 163 839 987), smoke-тест OK
 - 2026-12-29 21:39 | Тимлид | Релиз v1.0.0: GitHub — релиз с dub-i-klen.exe (72 725 819 байт); GitFlic — релиз создан, загрузка exe через API — HTTP 504 Gateway Timeout (2 попытки), в описании ссылка на GitHub; exe на Рабочем столе обновлён (SHA-256 совпадает)
 - 2026-12-29 22:22 | DevOps | Добавлен GitHub Actions workflow .github/workflows/release.yml: сборка single-file exe на windows-latest и прикрепление к релизу v1.0.0 (локальная загрузка 69 МБ невозможна — отдача ~14 КБ/с)
+- 2026-12-30 20:54 | Тимлид | Задача (замечания доктора): жёсткий список подразделений в карточке пациента; поле подразделения и даты перевода в записи; версия 1.1.0
+- 2026-12-30 20:54 | Тимлид | Готово: Lookups.PatientUnits/RecordUnits, MedicalRecord.Unit/TransferDate, миграция БД, ComboBox в PatientEditWindow и RecordEditWindow, активация даты перевода, колонки в MainWindow, 6 новых тестов (24/24), ТЗ/архитектура/CHANGELOG/QA обновлены

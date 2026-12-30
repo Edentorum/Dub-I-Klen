@@ -9,5 +9,7 @@ public sealed class MedicalRecord
     public string Status { get; set; } = string.Empty;
     public string Condition { get; set; } = string.Empty;
     public DateTime? SickUntilDate { get; set; }
+    public string Unit { get; set; } = string.Empty;
+    public DateTime? TransferDate { get; set; }
     public DateTime CreatedAt { get; set; }
 }
