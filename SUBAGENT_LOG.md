@@ -35,3 +35,4 @@
 - 2026-12-29 22:22 | DevOps | Добавлен GitHub Actions workflow .github/workflows/release.yml: сборка single-file exe на windows-latest и прикрепление к релизу v1.0.0 (локальная загрузка 69 МБ невозможна — отдача ~14 КБ/с)
 - 2026-12-30 20:54 | Тимлид | Задача (замечания доктора): жёсткий список подразделений в карточке пациента; поле подразделения и даты перевода в записи; версия 1.1.0
 - 2026-12-30 20:54 | Тимлид | Готово: Lookups.PatientUnits/RecordUnits, MedicalRecord.Unit/TransferDate, миграция БД, ComboBox в PatientEditWindow и RecordEditWindow, активация даты перевода, колонки в MainWindow, 6 новых тестов (24/24), ТЗ/архитектура/CHANGELOG/QA обновлены
+- 2026-12-30 21:07 | DevOps | Релиз v1.1.0: GitHub Releases — exe загружен workflow (72 706 419 байт); тег v1.1.0 и main отправлены в GitHub; GitFlic временно недоступен (SSH timeout, HTTPS reset, API closed) — повторить позже
